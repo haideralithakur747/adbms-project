@@ -1,8 +1,3 @@
-CREATE DATABASE IF NOT EXISTS dukaan360
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
-USE dukaan360;
-
 CREATE TABLE IF NOT EXISTS Users (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(120) NOT NULL,
@@ -49,9 +44,11 @@ CREATE TABLE IF NOT EXISTS Customers (
   phone VARCHAR(40) NULL,
   email VARCHAR(190) NULL,
   address VARCHAR(500) NULL,
+  password_hash VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_customers_email (email),
   KEY idx_customers_name (name),
   KEY idx_customers_phone (phone)
 ) ENGINE=InnoDB;
@@ -100,6 +97,7 @@ LEFT JOIN SaleItems si ON si.sale_id = s.id
 GROUP BY s.id, s.created_at, s.total_amount, c.id, c.name, u.name;
 
 DELIMITER $$
+DROP TRIGGER IF EXISTS trg_sale_items_decrease_stock$$
 CREATE TRIGGER trg_sale_items_decrease_stock
 BEFORE INSERT ON SaleItems
 FOR EACH ROW
@@ -116,6 +114,7 @@ BEGIN
   UPDATE Products SET quantity = quantity - NEW.quantity WHERE id = NEW.product_id;
 END$$
 
+DROP PROCEDURE IF EXISTS sp_process_sale$$
 CREATE PROCEDURE sp_process_sale(
   IN p_customer_id INT UNSIGNED,
   IN p_user_id INT UNSIGNED,
@@ -128,6 +127,7 @@ BEGIN
   DECLARE current_quantity INT UNSIGNED;
   DECLARE current_price DECIMAL(12,2);
   DECLARE current_total DECIMAL(14,2);
+  DECLARE new_sale_id BIGINT UNSIGNED;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -141,7 +141,7 @@ BEGIN
   START TRANSACTION;
   INSERT INTO Sales (customer_id, user_id, total_amount)
   VALUES (p_customer_id, p_user_id, 0);
-  SET @new_sale_id = LAST_INSERT_ID();
+  SET new_sale_id = LAST_INSERT_ID();
   SET item_count = JSON_LENGTH(p_items);
 
   WHILE item_index < item_count DO
@@ -155,14 +155,14 @@ BEGIN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Product does not exist';
     END IF;
     INSERT INTO SaleItems (sale_id, product_id, quantity, unit_price)
-    VALUES (@new_sale_id, current_product_id, current_quantity, current_price);
+    VALUES (new_sale_id, current_product_id, current_quantity, current_price);
     SET item_index = item_index + 1;
   END WHILE;
 
   SELECT COALESCE(SUM(subtotal), 0) INTO current_total
-  FROM SaleItems WHERE sale_id = @new_sale_id;
-  UPDATE Sales SET total_amount = current_total WHERE id = @new_sale_id;
+  FROM SaleItems WHERE sale_id = new_sale_id;
+  UPDATE Sales SET total_amount = current_total WHERE id = new_sale_id;
   COMMIT;
-  SELECT @new_sale_id AS sale_id, current_total AS total_amount;
+  SELECT new_sale_id AS sale_id, current_total AS total_amount;
 END$$
 DELIMITER ;
