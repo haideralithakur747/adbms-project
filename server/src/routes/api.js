@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
-import { login } from '../controllers/authController.js';
+import { getProfile, login, updateProfile } from '../controllers/authController.js';
 import { getDashboard } from '../controllers/dashboardController.js';
 import {
   createRecord, deleteRecord, getRecord, listInventory, listRecords, updateRecord,
 } from '../controllers/crudController.js';
-import { createSale, getSale, listSales } from '../controllers/salesController.js';
+import { createSale, deleteSale, getSale, listSales, updateSale } from '../controllers/salesController.js';
 import { getReports } from '../controllers/reportsController.js';
 import { getOrder, getOverview } from '../controllers/portalController.js';
-import { requireAuth, requireCustomer, requireStaff } from '../middleware/auth.js';
+import { requireAdmin, requireAuth, requireCustomer, requireStaff } from '../middleware/auth.js';
 
 const router = Router();
 const validate = (req, res, next) => {
@@ -29,10 +29,8 @@ router.post('/auth/login', [requireObjectBody,
   validate,
 ], login);
 router.use(requireAuth);
-router.get('/auth/me', (req, res) => {
-  const { id, name, email, role } = req.user;
-  res.json({ user: { id, name, email, role } });
-});
+router.get('/auth/me', getProfile);
+router.put('/auth/profile', requireObjectBody, updateProfile);
 
 // Customer portal: customers can only reach these two read-only routes.
 router.get('/portal/overview', requireCustomer, getOverview);
@@ -46,11 +44,13 @@ router.get('/reports', getReports);
 router.get('/sales', listSales);
 router.get('/sales/:id', getSale);
 router.post('/sales', requireObjectBody, createSale);
+router.put('/sales/:id', requireObjectBody, updateSale);
+router.delete('/sales/:id', deleteSale);
 
 router.get('/:resource', listRecords);
 router.get('/:resource/:id', getRecord);
 router.post('/:resource', requireObjectBody, createRecord);
 router.put('/:resource/:id', requireObjectBody, updateRecord);
-router.delete('/:resource/:id', deleteRecord);
+router.delete('/:resource/:id', requireAdmin, deleteRecord);
 
 export default router;

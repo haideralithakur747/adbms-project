@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Heart, LogOut, Receipt, ShoppingBag, Wallet, CalendarClock } from 'lucide-react';
+import { Heart, LogOut, Receipt, ShoppingBag, Wallet, CalendarClock, UserRound } from 'lucide-react';
 import { api, dateTime, money } from '../api.js';
 import EmptyState from '../components/EmptyState.jsx';
 import Modal from '../components/Modal.jsx';
+import Profile from './Profile.jsx';
 import { tiltHandlers } from '../components/Tilt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import { reducedMotion, webglOK } from '../three/env.js';
@@ -26,10 +27,11 @@ function OrderDetail({ id, onClose }) {
   </Modal>;
 }
 
-export default function CustomerPortal({ user, onLogout }) {
+export default function CustomerPortal({ user, onLogout, onUserUpdate }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [openOrder, setOpenOrder] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
   const show3D = webglOK();
   useEffect(() => { api('/portal/overview').then(setData).catch((e) => setError(e.message)); }, []);
 
@@ -49,7 +51,7 @@ export default function CustomerPortal({ user, onLogout }) {
     <header className="portal-top">
       <div className="brand-mark"><span>D</span><i /></div><div className="brand-copy"><strong>dukaan<span>360</span></strong><small>MY ACCOUNT</small></div>
       <div className="spacer" />
-      <ThemeToggle /><div className="portal-user"><div className="avatar avatar-small">{(user?.name || 'C').slice(0, 1).toUpperCase()}</div><span>{user?.name}</span></div>
+      <ThemeToggle /><div className="portal-user"><div className="avatar avatar-small">{(user?.name || 'C').slice(0, 1).toUpperCase()}</div><span>{user?.name}</span></div><button className="button button-secondary" onClick={() => setProfileOpen(true)}><UserRound size={15} /> Profile</button>
       <button className="button button-secondary" onClick={onLogout}><LogOut size={15} /> Sign out</button>
     </header>
     <main className="portal-main">
@@ -74,5 +76,6 @@ export default function CustomerPortal({ user, onLogout }) {
       </>}
     </main>
     {openOrder && <OrderDetail id={openOrder} onClose={() => setOpenOrder(null)} />}
+    {profileOpen && <Modal title="Your profile" onClose={() => setProfileOpen(false)}><Profile user={user} onUserUpdate={onUserUpdate} /></Modal>}
   </div>;
 }

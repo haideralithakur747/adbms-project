@@ -14,6 +14,10 @@ const CATEGORIES = [
   ['Dairy', 'Milk, yogurt and eggs'],
   ['Personal Care', 'Soap, shampoo and toothpaste'],
   ['Household', 'Cleaning and home supplies'],
+  ['Bakery', 'Fresh bread and baked goods'],
+  ['Frozen Foods', 'Frozen meals and desserts'],
+  ['Spices', 'Everyday cooking spices and seasonings'],
+  ['Baby Care', 'Essentials for infant care'],
 ];
 
 // [category, name, sku, purchase, selling, stock, low-stock threshold]
@@ -38,6 +42,10 @@ const PRODUCTS = [
   ['Personal Care', 'Colgate Toothpaste 100g', 'PCR-003', 190, 230, 3, 10],
   ['Household', 'Surf Excel 1kg', 'HSE-001', 520, 600, 26, 8],
   ['Household', 'Harpic Toilet Cleaner', 'HSE-002', 280, 330, 15, 6],
+  ['Bakery', 'White Bread Loaf', 'BAK-001', 90, 120, 18, 5],
+  ['Frozen Foods', 'Frozen Paratha (Family Pack)', 'FRZ-001', 420, 500, 12, 4],
+  ['Spices', 'Red Chilli Powder 200g', 'SPC-001', 110, 145, 24, 8],
+  ['Baby Care', 'Baby Wipes 80 Count', 'BAB-001', 260, 320, 16, 5],
 ];
 
 const CUSTOMERS = [
@@ -47,6 +55,10 @@ const CUSTOMERS = [
   ['Sana Malik', '0345-2223344', 'sana.malik@example.com', 'Flat 3, Model Town, Lahore'],
   ['Usman Tariq', '0301-9988776', null, 'Mohalla Rehmanpura, Faisalabad'],
   ['Ayesha Siddiqui', '0312-4455667', 'ayesha.s@example.com', 'House 88, Hayatabad, Peshawar'],
+  ['Hassan Ali', '0302-4567890', 'hassan.ali@example.com', 'Street 9, Johar Town, Lahore'],
+  ['Maryam Noor', '0334-1230987', 'maryam.noor@example.com', 'Flat 5, Clifton, Karachi'],
+  ['Omar Farooq', '0315-9876543', 'omar.farooq@example.com', 'House 21, G-11, Islamabad'],
+  ['Zainab Iqbal', '0340-1112233', 'zainab.iqbal@example.com', 'Canal Road, Faisalabad'],
 ];
 
 // Sales per day, oldest first (day offset from today). Items are [sku, qty]; customer index or null (walk-in).

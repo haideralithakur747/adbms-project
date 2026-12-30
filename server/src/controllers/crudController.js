@@ -77,8 +77,34 @@ export async function listRecords(req, res, next) {
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
     const searchColumns = definition.search.split(' OR ').length;
-    const where = search ? ` WHERE ${definition.search}` : '';
-    const values = search ? Array(searchColumns).fill(`%${search}%`) : [];
+    const conditions = [];
+    const values = [];
+    if (search) {
+      conditions.push(`(${definition.search})`);
+      values.push(...Array(searchColumns).fill(`%${search}%`));
+    }
+    if (req.params.resource === 'products') {
+      if (req.query.category_id !== undefined) {
+        const categoryId = Number(req.query.category_id);
+        if (!Number.isInteger(categoryId) || categoryId < 1) {
+          return res.status(400).json({ message: 'Choose a valid category filter.' });
+        }
+        conditions.push('p.category_id = ?');
+        values.push(categoryId);
+      }
+      const stockConditions = {
+        in_stock: 'p.quantity > p.low_stock_threshold',
+        low_stock: 'p.quantity > 0 AND p.quantity <= p.low_stock_threshold',
+        out_of_stock: 'p.quantity = 0',
+      };
+      if (req.query.status !== undefined) {
+        if (!Object.hasOwn(stockConditions, req.query.status)) {
+          return res.status(400).json({ message: 'Choose a valid stock status filter.' });
+        }
+        conditions.push(stockConditions[req.query.status]);
+      }
+    }
+    const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
     const [[{ total }]] = await pool.execute(
       `SELECT COUNT(*) AS total FROM ${countFrom[req.params.resource]}${where}`,
       values,
