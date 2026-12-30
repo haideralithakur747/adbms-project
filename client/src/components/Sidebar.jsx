@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   Boxes, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleDollarSign,
   LayoutDashboard, LogOut, Package, PanelLeftClose, PanelLeftOpen, Users, Warehouse,
+  UserRound,
 } from 'lucide-react';
 
 const links = [
@@ -13,6 +14,7 @@ const links = [
   { to: '/sales', label: 'Sales', icon: CircleDollarSign },
   { to: '/customers', label: 'Customers', icon: Users },
   { to: '/reports', label: 'Reports', icon: ChartNoAxesCombined },
+  { to: '/profile', label: 'Profile', icon: UserRound },
 ];
 
 export default function Sidebar({ user, onLogout, open, onClose }) {
@@ -41,7 +43,7 @@ export default function Sidebar({ user, onLogout, open, onClose }) {
           {!collapsed && <div className="support-card"><div className="support-dot" /><strong>Your store is growing</strong><p>Keep an eye on stock levels and daily sales.</p><NavLink to="/reports">View reports <ChevronRight size={14} /></NavLink></div>}
           <div className="profile-row">
             <div className="avatar">{(user?.name || 'A').slice(0, 1).toUpperCase()}</div>
-            {!collapsed && <div className="profile-text"><strong>{user?.name || 'Store Admin'}</strong><small>Store administrator</small></div>}
+            {!collapsed && <div className="profile-text"><strong>{user?.name || 'Store Admin'}</strong><small>{user?.role === 'admin' ? 'Administrator' : 'Staff account'}</small></div>}
             <button onClick={onLogout} title="Sign out" className="logout-button"><LogOut size={17} /></button>
           </div>
         </div>

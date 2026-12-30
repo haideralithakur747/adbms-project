@@ -46,6 +46,8 @@ The combined development command starts the API at `http://localhost:5000` and t
 
 For production, build the frontend with `npm run build` and start the API with `npm start` from the project root.
 
+Run `npm run seed:demo` to add sample records when the Products table is empty: 10 categories, 24 products, 10 customers, and 14 sales, plus a staff cashier account. Demo customer portal accounts use `Customer@123`; do not use demo credentials in production.
+
 Run the schema-parser safety tests with `npm run test --prefix server`.
 
 ## API overview
@@ -56,6 +58,7 @@ Except for `POST /api/auth/login` and `GET /api/health`, API routes require `Aut
 | --- | --- | --- |
 | POST | `/api/auth/login` | Validate credentials and return a JWT |
 | GET | `/api/auth/me` | Return the authenticated user |
+| PUT | `/api/auth/profile` | Update the signed-in user's name, email, or password |
 | GET | `/api/dashboard` | Database-backed KPIs, chart, recent sales, top products, stock alerts |
 | GET/POST | `/api/products` | Search/list and create products |
 | GET/PUT/DELETE | `/api/products/:id` | Read, update, and delete products |
@@ -66,9 +69,10 @@ Except for `POST /api/auth/login` and `GET /api/health`, API routes require `Aut
 | GET | `/api/inventory` | Stock levels and CASE-based stock classifications |
 | GET/POST | `/api/sales` | List transactions and create a sale |
 | GET | `/api/sales/:id` | Read a transaction with its sale items |
+| PUT/DELETE | `/api/sales/:id` | Edit or delete an owned sale; stock is adjusted transactionally |
 | GET | `/api/reports` | CTE daily summaries, best sellers, and transaction history |
 
-Product, category, and customer collection endpoints accept `search`, `page`, and `limit` query parameters. API requests use parameterized SQL; resource table and column names are selected from a fixed server-side allowlist.
+Product, category, and customer collection endpoints accept `search`, `page`, and `limit` query parameters. Products also accept `category_id` and `status` (`in_stock`, `low_stock`, or `out_of_stock`) filters. Staff and administrators can manage store data; only administrators can delete catalog/customer records. Staff can edit or delete only their own sales; administrators can manage any sale. Every signed-in role can edit its own name, email, and password from Profile. API requests use parameterized SQL; resource table and column names are selected from a fixed server-side allowlist.
 
 ## Database concepts
 
@@ -78,7 +82,7 @@ Product, category, and customer collection endpoints accept `search`, `page`, an
 - **CTEs:** recursive calendar CTEs fill in dates without sales for the dashboard and 30-day report.
 - **CASE:** inventory classifies products as In Stock, Low Stock, or Out of Stock.
 - **Stored procedure and trigger:** `sp_process_sale` writes a transaction; `trg_sale_items_decrease_stock` enforces and deducts available stock.
-- **Transaction and constraints:** sale creation commits all rows together or rolls them all back; foreign keys protect related records.
+- **Transaction and constraints:** sale creation, edits, and deletion commit sale items and stock adjustments together or roll them all back; foreign keys protect related records.
 
 ## API testing in Postman
 

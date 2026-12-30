@@ -60,15 +60,29 @@ async function ensureAdministrator(databasePool, email, password) {
     'SELECT id FROM Users WHERE email = ? LIMIT 1',
     [email],
   );
-  if (existing.length) return false;
+  if (existing.length) {
+    await databasePool.execute('UPDATE Users SET role = ? WHERE id = ?', ['admin', existing[0].id]);
+    return false;
+  }
 
   const passwordHash = await bcrypt.hash(password, 12);
   await databasePool.execute(
-    `INSERT INTO Users (name, email, password_hash) VALUES (?, ?, ?)
+    `INSERT INTO Users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')
      ON DUPLICATE KEY UPDATE id = id`,
     ['Store Admin', email, passwordHash],
   );
   return true;
+}
+
+async function migrateUserRoles(databasePool, databaseName) {
+  const [columns] = await databasePool.execute(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'Users' AND COLUMN_NAME = 'role'`,
+    [databaseName],
+  );
+  if (!columns.length) {
+    await databasePool.query("ALTER TABLE Users ADD COLUMN role ENUM('admin', 'staff') NOT NULL DEFAULT 'staff' AFTER password_hash");
+  }
 }
 
 // Upgrades an existing database in place: customers can optionally have a portal login.
@@ -125,6 +139,7 @@ async function initialize() {
       }
     }
 
+    await migrateUserRoles(pool, configuration.database);
     await migrateCustomerLogins(pool, configuration.database);
     const administratorCreated = await ensureAdministrator(
       pool,

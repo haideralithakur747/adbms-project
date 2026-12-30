@@ -64,33 +64,50 @@ function RecordForm({ config, record, categories, onSubmit, onCancel, busy }) {
   </form>;
 }
 
-export default function ManagePage({ resource }) {
+export default function ManagePage({ resource, user }) {
   const config = configs[resource];
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState({ category_id: '', status: '' });
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [modal, setModal] = useState(null);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [theme] = useTheme();
   const load = useCallback(async () => {
     setError('');
+    setLoading(true);
     try {
-      const result = await api(`/${resource}?search=${encodeURIComponent(query)}&page=${pagination.page}&limit=10`);
+      const params = new URLSearchParams({
+        search: query,
+        page: String(pagination.page),
+        limit: '10',
+      });
+      if (resource === 'products') {
+        if (filters.category_id) params.set('category_id', filters.category_id);
+        if (filters.status) params.set('status', filters.status);
+      }
+      const result = await api(`/${resource}?${params}`);
       setItems(result.items);
       setPagination(result.pagination);
     } catch (requestError) { setError(requestError.message); }
-  }, [resource, query, pagination.page]);
+    finally { setLoading(false); }
+  }, [resource, query, filters, pagination.page]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (resource === 'products') api('/categories').then((result) => setCategories(result.items)).catch((requestError) => setError(requestError.message)); }, [resource]);
 
   async function save(values) {
     setBusy(true);
+    setError('');
+    setSuccess('');
     try {
       if (modal.record) await api(`/${resource}/${modal.record.id}`, { method: 'PUT', body: values });
       else await api(`/${resource}`, { method: 'POST', body: values });
       setModal(null);
+      setSuccess(`${config.singular[0].toUpperCase()}${config.singular.slice(1)} ${modal.record ? 'updated' : 'added'} successfully.`);
       await load();
     } catch (requestError) { setError(requestError.message); }
     finally { setBusy(false); }
@@ -98,8 +115,15 @@ export default function ManagePage({ resource }) {
   async function remove(record) {
     if (!window.confirm(`Delete “${record.name}”? This action cannot be undone.`)) return;
     setError('');
-    try { await api(`/${resource}/${record.id}`, { method: 'DELETE' }); await load(); }
+    setSuccess('');
+    setBusy(true);
+    try {
+      await api(`/${resource}/${record.id}`, { method: 'DELETE' });
+      setSuccess(`${config.singular[0].toUpperCase()}${config.singular.slice(1)} deleted successfully.`);
+      await load();
+    }
     catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
   }
   const cells = useMemo(() => ({
     products: (item) => <><td><div className="product-cell product-cell-link" onClick={() => setModal({ view: item })} title="Click to view in 3D"><ProductPhoto product={item} /><strong>{item.name}</strong></div></td><td><span className="sku-text">{item.sku}</span></td><td>{item.category_name}</td><td>{money(item.purchase_price)}</td><td className="amount-cell">{money(item.selling_price)}</td><td><span className={`badge ${stockStatus(item)[1]}`}><i />{stockStatus(item)[0]} <small>({item.quantity})</small></span></td></>,
@@ -109,9 +133,10 @@ export default function ManagePage({ resource }) {
 
   return <div className="page-stack">
     <div className="list-toolbar"><div><div className="list-count">{pagination.total.toLocaleString()} {config.title.toLowerCase()} <span>in your store</span></div><div className="list-caption">{config.description}</div></div><button className="button button-primary" onClick={() => setModal({ record: null })}><Plus size={16} /> Add {config.singular}</button></div>
-    <section className="surface list-surface"><div className="table-toolbar"><div className="search-box"><Search size={16} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPagination((current) => ({ ...current, page: 1 })); }} placeholder={`Search ${config.title.toLowerCase()}…`} aria-label={`Search ${config.title}`} /></div><span className="result-count">Showing {items.length} of {pagination.total}</span></div>
+    <section className="surface list-surface"><div className="table-toolbar"><div className="search-box"><Search size={16} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPagination((current) => ({ ...current, page: 1 })); }} placeholder={`Search ${config.title.toLowerCase()}…`} aria-label={`Search ${config.title}`} /></div>{resource === 'products' && <><label className="filter-field">Category<select value={filters.category_id} onChange={(event) => { setFilters((current) => ({ ...current, category_id: event.target.value })); setPagination((current) => ({ ...current, page: 1 })); }}><option value="">All categories</option>{categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label><label className="filter-field">Stock status<select value={filters.status} onChange={(event) => { setFilters((current) => ({ ...current, status: event.target.value })); setPagination((current) => ({ ...current, page: 1 })); }}><option value="">Any status</option><option value="in_stock">In stock</option><option value="low_stock">Low stock</option><option value="out_of_stock">Out of stock</option></select></label></>}<span className="result-count">Showing {items.length} of {pagination.total}</span></div>
       {error && <div className="inline-error">{error}</div>}
-      {items.length ? <><div className="table-scroll"><table className="data-table"><thead><tr>{config.columns.map((column) => <th key={column}>{column}</th>)}<th className="align-right">ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}>{cells(item)}<td><div className="row-actions"><button onClick={() => setModal({ record: item })} title="Edit"><Edit2 size={15} /></button><button onClick={() => setModal({ view: item })} title="View details"><Eye size={15} /></button><button className="danger-action" onClick={() => remove(item)} title="Delete"><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div>
+      {success && <div className="form-success" role="status">{success}</div>}
+      {loading ? <div className="page-loading"><div className="loader" />Loading {config.title.toLowerCase()}…</div> : items.length ? <><div className="table-scroll"><table className="data-table"><thead><tr>{config.columns.map((column) => <th key={column}>{column}</th>)}<th className="align-right">ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}>{cells(item)}<td><div className="row-actions"><button onClick={() => setModal({ record: item })} title="Edit"><Edit2 size={15} /></button><button onClick={() => setModal({ view: item })} title="View details"><Eye size={15} /></button>{user?.role === 'admin' && <button className="danger-action" onClick={() => remove(item)} title="Delete" disabled={busy}><Trash2 size={15} /></button>}</div></td></tr>)}</tbody></table></div>
         <div className="pagination"><span>Page {pagination.page} of {Math.max(pagination.pages, 1)}</span><div><button disabled={pagination.page <= 1} onClick={() => setPagination((current) => ({ ...current, page: current.page - 1 }))} aria-label="Previous page"><ArrowLeft size={15} /></button><button disabled={pagination.page >= pagination.pages} onClick={() => setPagination((current) => ({ ...current, page: current.page + 1 }))} aria-label="Next page"><ArrowRight size={15} /></button></div></div></> : <EmptyState title={query ? 'No matching records' : `No ${config.title.toLowerCase()} yet`} message={query ? 'Try another search term.' : `Add your first ${config.singular} to get started.`} />}
     </section>
     {modal && (modal.view ? <Modal title={`${config.singular[0].toUpperCase()}${config.singular.slice(1)} details`} onClose={() => setModal(null)} wide={resource === 'products'}>{resource === 'products' && webglOK() && <div className="viewer-3d"><Suspense fallback={<div className="page-loading"><div className="loader" />Loading 3D model…</div>}><ProductViewer3D product={modal.view} dark={theme === 'dark'} /></Suspense><span className="chart-hint">Drag to rotate</span></div>}<div className="detail-list">{Object.entries(modal.view).filter(([key]) => !['id', 'created_at', 'updated_at'].includes(key)).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span><strong>{key.includes('price') ? money(value) : value ?? '—'}</strong></div>)}</div><div className="modal-actions"><button className="button button-secondary" onClick={() => setModal(null)}>Close</button></div></Modal> : <Modal title={`${modal.record ? 'Edit' : 'Add'} ${config.singular}`} onClose={() => setModal(null)}><RecordForm config={config} record={modal.record} categories={categories} onSubmit={save} onCancel={() => setModal(null)} busy={busy} /></Modal>)}

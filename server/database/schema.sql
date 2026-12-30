@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS Users (
   name VARCHAR(120) NOT NULL,
   email VARCHAR(190) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
+  role ENUM('admin', 'staff') NOT NULL DEFAULT 'staff',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -87,14 +88,14 @@ CREATE TABLE IF NOT EXISTS SaleItems (
 ) ENGINE=InnoDB;
 
 CREATE OR REPLACE VIEW v_sales_summary AS
-SELECT s.id AS sale_id, s.created_at, s.total_amount,
+SELECT s.id AS sale_id, s.user_id, s.created_at, s.total_amount,
        c.id AS customer_id, COALESCE(c.name, 'Walk-in customer') AS customer_name,
        u.name AS cashier_name, COUNT(si.id) AS item_count
 FROM Sales s
 LEFT JOIN Customers c ON c.id = s.customer_id
 JOIN Users u ON u.id = s.user_id
 LEFT JOIN SaleItems si ON si.sale_id = s.id
-GROUP BY s.id, s.created_at, s.total_amount, c.id, c.name, u.name;
+GROUP BY s.id, s.user_id, s.created_at, s.total_amount, c.id, c.name, u.name;
 
 DELIMITER $$
 DROP TRIGGER IF EXISTS trg_sale_items_decrease_stock$$
